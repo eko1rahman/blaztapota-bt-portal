@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BLAZTAPOTA — Portal Kontrol Bluetooth</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              400: '#60a5fa',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    /* Animasi denyut halus untuk indikator status terhubung */
+    @keyframes softPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.15); }
+    }
+    .animate-soft-pulse {
+      animation: softPulse 1.8s ease-in-out infinite;
+    }
+
+    /* Scrollbar rapi untuk panel log */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.5);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.7);
+    }
+
+    /* Efek glow halus pada tombol utama */
+    .btn-power-glow {
+      box-shadow: 0 10px 30px -5px rgba(37, 99, 235, 0.45), 0 0 0 1px rgba(96, 165, 250, 0.25) inset;
+    }
+    .btn-power-glow:hover:not(:disabled) {
+      box-shadow: 0 14px 36px -4px rgba(37, 99, 235, 0.65), 0 0 0 1px rgba(147, 197, 253, 0.4) inset;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 font-sans antialiased selection:bg-blue-500/30 selection:text-blue-200">
+  <!-- Background Gradients -->
+  <div class="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
+    <div class="absolute -top-40 -left-40 w-96 h-96 bg-blue-600/15 rounded-full blur-3xl"></div>
+    <div class="absolute top-1/3 -right-40 w-[28rem] h-[28rem] bg-indigo-600/10 rounded-full blur-3xl"></div>
+    <div class="absolute -bottom-40 left-1/3 w-96 h-96 bg-sky-500/10 rounded-full blur-3xl"></div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- HALAMAN 1: LOGIN                                                      -->
+  <!-- ===================================================================== -->
+  <section id="loginView" class="min-h-screen flex items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-md bg-slate-900/80 backdrop-blur-xl border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl">
+      <!-- Logo & Brand -->
+      <div class="flex flex-col items-center text-center mb-8">
+        <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/25 mb-4">
+          <svg class="w-9 h-9 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"></polyline>
+          </svg>
+        </div>
+        <h1 class="text-2xl font-extrabold tracking-tight text-white">BLAZTAPOTA</h1>
+        <p class="text-sm text-slate-400 mt-1">Portal Kontrol Bluetooth • ESP32 Firmware v6.1</p>
+      </div>
+
+      <!-- Alert Error Login -->
+      <div id="loginError" class="hidden mb-5 rounded-xl bg-rose-500/10 border border-rose-500/30 p-3.5 text-sm text-rose-300 flex items-start gap-2.5">
+        <svg class="w-5 h-5 shrink-0 mt-0.5 text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+        </svg>
+        <span id="loginErrorText">Serial Number atau Password salah.</span>
+      </div>
+
+      <!-- Form Login -->
+      <form id="loginForm" class="space-y-5" novalidate>
+        <div>
+          <label for="inputSerial" class="block text-sm font-medium text-slate-300 mb-2">
+            Serial Number Modul
+          </label>
+          <div class="relative">
+            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
+              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
+              </svg>
+            </div>
+            <input
+              id="inputSerial"
+              type="text"
+              placeholder="Contoh: DISPLAY1"
+              value=""
+              autocomplete="off"
+              class="w-full pl-11 pr-4 py-3 rounded-xl bg-slate-950/70 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition uppercase"
+            />
+          </div>
+          <p class="text-xs text-slate-500 mt-1.5">Default contoh pada firmware: <button type="button" id="fillSampleSerial" class="text-blue-400 hover:text-blue-300 underline font-mono">DISPLAY1</button></p>
+        </div>
+
+        <div>
+          <label for="inputPassword" class="block text-sm font-medium text-slate-300 mb-2">
+            Password Akses
+          </label>
+          <div class="relative">
+            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
+              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+              </svg>
+            </div>
+            <input
+              id="inputPassword"
+              type="password"
+              placeholder="Masukkan password"
+              autocomplete="current-password"
+              class="w-full pl-11 pr-12 py-3 rounded-xl bg-slate-950/70 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+            />
+            <button
+              type="button"
+              id="togglePasswordBtn"
+              aria-label="Tampilkan password"
+              class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-200 transition"
+            >
+              <svg id="eyeIcon" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold shadow-lg shadow-blue-600/25 transition active:scale-[0.99] flex items-center justify-center gap-2"
+        >
+          <span>Masuk ke Dashboard</span>
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+          </svg>
+        </button>
+      </form>
+
+      <div class="mt-6 pt-5 border-t border-slate-800/80 text-center text-xs text-slate-500">
+        Gunakan Serial Number perangkat yang sesuai &amp; password default untuk akses kontrol lokal Bluetooth.
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- HALAMAN 2: DASHBOARD KONTROL                                          -->
+  <!-- ===================================================================== -->
+  <div id="dashboardView" class="hidden min-h-screen flex flex-col">
+    <!-- Top Header / Navbar -->
+    <header class="sticky top-0 z-30 bg-slate-900/80 backdrop-blur-xl border-b border-slate-800">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+        <!-- Brand -->
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shrink-0 shadow-md shadow-blue-500/20">
+            <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"></polyline>
+            </svg>
+          </div>
+          <div class="truncate">
+            <h1 class="text-sm sm:text-base font-bold text-white leading-tight truncate">BLAZTAPOTA Control</h1>
+            <p class="text-[11px] text-slate-400 font-mono truncate">SN: <span id="headerSerial" class="text-blue-400 font-semibold">DISPLAY1</span> • FW 6.1</p>
+          </div>
+        </div>
+
+        <!-- Status & Logout -->
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div id="statusBadge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-800 border border-slate-700 text-slate-300">
+            <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+            <span id="statusText" class="hidden sm:inline">Terputus</span>
+          </div>
+
+          <button
+            id="logoutBtn"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-500/15 hover:text-rose-300 hover:border-rose-500/30 border border-slate-700 text-slate-300 text-xs sm:text-sm font-medium transition"
+            title="Keluar dari Dashboard"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
+            </svg>
+            <span class="hidden sm:inline">Logout</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+      <!-- Toast Notification Container -->
+      <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+      <!-- Baris Atas: Panel Koneksi Bluetooth + Panduan -->
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Card Koneksi Bluetooth -->
+        <div class="lg:col-span-2 bg-slate-900/75 backdrop-blur-lg border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                <svg class="w-5 h-5 text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"></polyline>
+                </svg>
+                Koneksi Bluetooth Classic (SPP)
+              </h2>
+              <p class="text-xs sm:text-sm text-slate-400 mt-1">
+                Menggunakan Web Serial API (<code class="font-mono text-blue-300">115200 baud</code>, newline <code class="font-mono text-blue-300">\n</code>) untuk Chrome/Edge Desktop.
+              </p>
+            </div>
+
+            <!-- Toggle Mode Simulasi -->
+            <label class="inline-flex items-center gap-3 cursor-pointer bg-slate-950/60 border border-slate-800 rounded-xl px-3.5 py-2.5 shrink-0 select-none">
+              <input id="simModeToggle" type="checkbox" class="sr-only peer" />
+              <div class="relative w-10 h-5 bg-slate-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
+              <div class="text-xs">
+                <span class="font-semibold text-slate-200 block">Mode Simulasi</span>
+                <span class="text-slate-400 text-[11px]">Demo tanpa modul</span>
+              </div>
+            </label>
+          </div>
+
+          <!-- Peringatan Kompatibilitas Browser (muncul jika Web Serial tidak didukung) -->
+          <div id="serialUnsupportedBanner" class="hidden mt-4 rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 text-xs text-amber-200 flex items-start gap-2.5">
+            <svg class="w-4 h-4 shrink-0 mt-0.5 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+            </svg>
+            <span>Browser ini tidak mendukung <strong>Web Serial API</strong>. Gunakan Google Chrome atau Microsoft Edge desktop, atau aktifkan <strong>Mode Simulasi (Demo)</strong> di atas untuk menguji antarmuka.</span>
+          </div>
+
+          <!-- Tombol Hubungkan / Putuskan -->
+          <div class="mt-5 flex flex-wrap items-center gap-3">
+            <button
+              id="connectBtn"
+              class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold shadow-lg shadow-blue-600/20 transition active:scale-[0.98]"
+            >
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
+              </svg>
+              <span>Hubungkan Bluetooth</span>
+            </button>
+
+            <button
+              id="disconnectBtn"
+              disabled
+              class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-sm font-semibold border border-slate-700 transition"
+            >
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+              <span>Putuskan</span>
+            </button>
+
+            <div class="ml-auto text-xs text-slate-400 font-mono bg-slate-950/60 px-3 py-1.5 rounded-lg border border-slate-800">
+              Status Modul: <span id="moduleStateLabel" class="text-slate-200 font-semibold">IDLE</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card Panduan Singkat -->
+        <div class="bg-slate-900/75 backdrop-blur-lg border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-white flex items-center gap-2 mb-3">
+              <svg class="w-4 h-4 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
+              </svg>
+              Panduan Mode Bluetooth
+            </h3>
+            <ol class="space-y-2 text-xs text-slate-300 list-decimal list-inside leading-relaxed">
+              <li>Tekan tombol fisik modul <strong>3x cepat</strong> untuk masuk Mode Bluetooth Control.</li>
+              <li>Tunggu indikator <strong>buzzer 3x pendek</strong> &amp; LED koneksi berkedip lambat.</li>
+              <li>Pair perangkat Bluetooth di OS bernama sesuai Serial Number (<code id="guideSerial" class="font-mono text-blue-400">DISPLAY1</code>).</li>
+              <li>Klik <strong>Hubungkan Bluetooth</strong> dan pilih port COM/Serial modul tersebut.</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- Baris Tengah & Bawah: Kontrol Utama + Log Komunikasi -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Kolom Kiri (7/12): Panel Kontrol Utama Modul -->
+        <div class="lg:col-span-7 space-y-6">
+          <div class="bg-slate-900/75 backdrop-blur-lg border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-6">
+            <!-- Header Kontrol & Pilihan Varian -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 class="text-lg font-bold text-white">Kontrol Utama Modul</h2>
+                <p class="text-xs text-slate-400 mt-0.5">Kirim perintah JSON langsung ke ESP32</p>
+              </div>
+
+              <!-- Segmented Toggle Varian Mesin -->
+              <div class="inline-flex p-1 rounded-xl bg-slate-950 border border-slate-800 self-start sm:self-auto">
+                <button
+                  type="button"
+                  data-variant="Analog"
+                  class="variant-btn px-4 py-1.5 rounded-lg text-xs font-semibold transition bg-blue-600 text-white shadow"
+                >
+                  Analog
+                </button>
+                <button
+                  type="button"
+                  data-variant="Digital"
+                  class="variant-btn px-4 py-1.5 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-white"
+                >
+                  Digital
+                </button>
+              </div>
+            </div>
+
+            <!-- TOMBOL UTAMA BESAR: NYALAKAN MODUL -->
+            <button
+              id="btnPrimaryPowerOn"
+              type="button"
+              data-action="Power_On"
+              class="action-btn btn-power-glow w-full py-6 px-6 rounded-2xl bg-gradient-to-br from-blue-600 via-blue-600 to-indigo-700 hover:from-blue-500 hover:to-indigo-600 text-white transition active:scale-[0.985] flex flex-col sm:flex-row items-center justify-center gap-4 group"
+            >
+              <div class="w-14 h-14 rounded-2xl bg-white/15 flex items-center justify-center group-hover:scale-105 transition">
+                <svg class="w-8 h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5.636 5.636a9 9 0 1012.728 0M12 3v9" />
+                </svg>
+              </div>
+              <div class="text-center sm:text-left">
+                <span class="block text-xl sm:text-2xl font-extrabold tracking-tight">Nyalakan Modul</span>
+                <span class="block text-xs sm:text-sm text-blue-100/85 mt-0.5 font-mono">action: "Power_On"</span>
+              </div>
+            </button>
+
+            <!-- Grid Tombol Aksi Lengkap -->
+            <div>
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Aksi Mesin Cuci</h3>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <button type="button" data-action="On_Start" class="action-btn flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 border border-emerald-500/30 text-emerald-300 font-semibold text-sm transition active:scale-[0.97]">
+                  <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+                  </svg>
+                  <span>Nyalakan &amp; Mulai</span>
+                  <span class="text-[10px] font-mono opacity-75">On_Start</span>
+                </button>
+
+                <button type="button" data-action="Start" class="action-btn flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-xl bg-sky-600/15 hover:bg-sky-600/25 border border-sky-500/30 text-sky-300 font-semibold text-sm transition active:scale-[0.97]">
+                  <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z" />
+                  </svg>
+                  <span>Start</span>
+                  <span class="text-[10px] font-mono opacity-75">Start</span>
+                </button>
+
+                <button type="button" data-action="Pause" class="action-btn flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 font-semibold text-sm transition active:scale-[0.97]">
+                  <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25v13.5m-7.5-13.5v13.5" />
+                  </svg>
+                  <span>Pause</span>
+                  <span class="text-[10px] font-mono opacity-75">Pause</span>
+                </button>
+
+                <button type="button" data-action="Resume" class="action-btn flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-indigo-300 font-semibold text-sm transition active:scale-[0.97]">
+                  <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+                  </svg>
+                  <span>Resume</span>
+                  <span class="text-[10px] font-mono opacity-75">Resume</span>
+                </button>
+
+                <button type="button" data-action="Finish" class="action-btn flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-xl bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/30 text-teal-300 font-semibold text-sm transition active:scale-[0.97]">
+                  <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <span>Finish</span>
+                  <span class="text-[10px] font-mono opacity-75">Finish</span>
+                </button>
+
+                <button type="button" data-action="Power_Off" class="action-btn flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold text-sm transition active:scale-[0.97]">
+                  <svg class="w-5 h-5 text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.636 5.636a9 9 0 1012.728 0M12 3v9" />
+                  </svg>
+                  <span>Matikan</span>
+                  <span class="text-[10px] font-mono opacity-75">Power_Off</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Aksi Sistem (Restart / Reset dengan Konfirmasi Modal) -->
+            <div class="pt-4 border-t border-slate-800 flex flex-wrap items-center gap-3">
+              <button type="button" data-confirm-action="Restart" class="confirm-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-amber-500/15 hover:text-amber-300 hover:border-amber-500/30 border border-slate-700 text-slate-300 text-xs font-semibold transition">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+                </svg>
+                Restart Modul
+              </button>
+
+              <button type="button" data-confirm-action="Reset" class="confirm-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-semibold transition">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                </svg>
+                Factory Reset
+              </button>
+            </div>
+
+            <!-- Pengaturan Parameter (Collapsible) -->
+            <details class="group bg-slate-950/60 border border-slate-800 rounded-xl overflow-hidden" open>
+              <summary class="flex items-center justify-between px-4 py-3 cursor-pointer select-none text-xs font-semibold uppercase tracking-wider text-slate-300 hover:text-white transition">
+                <span class="flex items-center gap-2">
+                  <svg class="w-4 h-4 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
+                  </svg>
+                  Parameter Perintah (JSON Payload)
+                </span>
+                <svg class="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                </svg>
+              </summary>
+              <div class="px-4 pb-4 pt-2 border-t border-slate-800/80 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label for="paramTimer" class="block text-[11px] font-medium text-slate-400 mb-1">Timer (menit)</label>
+                  <input id="paramTimer" type="number" min="0" max="999" value="30" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white font-mono focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+                <div>
+                  <label for="paramMode" class="block text-[11px] font-medium text-slate-400 mb-1">Mode</label>
+                  <input id="paramMode" type="number" min="1" max="20" value="1" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white font-mono focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+                <div>
+                  <label for="paramTimeTrigger" class="block text-[11px] font-medium text-slate-400 mb-1">time_trigger (ms)</label>
+                  <input id="paramTimeTrigger" type="number" min="10" max="5000" value="100" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white font-mono focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+                <div>
+                  <label for="paramRangeTrigger" class="block text-[11px] font-medium text-slate-400 mb-1">range_trigger (ms)</label>
+                  <input id="paramRangeTrigger" type="number" min="10" max="5000" value="100" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white font-mono focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- Kolom Kanan (5/12): Log Komunikasi Serial / Bluetooth -->
+        <div class="lg:col-span-5 bg-slate-900/75 backdrop-blur-lg border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col h-[540px]">
+          <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-800">
+            <div>
+              <h2 class="text-base font-bold text-white flex items-center gap-2">
+                <svg class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5l3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0021 18V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v12a2.25 2.25 0 002.25 2.25z" />
+                </svg>
+                Log Komunikasi Serial / BT
+              </h2>
+              <p class="text-[11px] text-slate-400">Monitor real-time perintah TX &amp; respons RX</p>
+            </div>
+            <button
+              id="clearLogBtn"
+              type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-300 font-medium transition"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+              </svg>
+              Bersihkan
+            </button>
+          </div>
+
+          <!-- Area Log Scrollable -->
+          <div id="logContainer" class="flex-1 overflow-y-auto custom-scroll mt-3 space-y-2 pr-1 font-mono text-xs">
+            <div class="text-slate-500 italic text-center py-8">Belum ada aktivitas komunikasi.</div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="py-4 text-center text-xs text-slate-500 border-t border-slate-900">
+      BLAZTAPOTA ESP32 Bluetooth Controller • Mendukung Web Serial API &amp; Mode Simulasi
+    </footer>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL KONFIRMASI (Pengganti confirm() bawaan browser)                 -->
+  <!-- ===================================================================== -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-start gap-3">
+        <div id="modalIconWrap" class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+          </svg>
+        </div>
+        <div>
+          <h3 id="modalTitle" class="text-base font-bold text-white">Konfirmasi Aksi</h3>
+          <p id="modalMessage" class="text-xs text-slate-300 mt-1.5 leading-relaxed">Apakah Anda yakin ingin menjalankan perintah ini?</p>
+        </div>
+      </div>
+      <div class="mt-6 flex items-center justify-end gap-2.5">
+        <button id="modalCancelBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">
+          Batal
+        </button>
+        <button id="modalConfirmBtn" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition">
+          Ya, Lanjutkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT APPLICATION LOGIC                                          -->
+  <!-- ===================================================================== -->
+  <script>
+    (() => {
+      // =====================================================================
+      // KONSTANTA & STATE APLIKASI
+      // =====================================================================
+      const VALID_PASSWORD = '123456';
+      const BAUD_RATE = 115200;
+      const STORAGE_KEY_SERIAL = 'blaztapota_serial_number';
+
+      const state = {
+        serialNumber: '',
+        selectedVariant: 'Analog',
+        isSimulationMode: false,
+        isConnected: false,
+        // Web Serial objects
+        port: null,
+        reader: null,
+        writer: null,
+        readLoopPromise: null,
+        keepReading: false,
+        // Confirm modal pending action
+        pendingConfirmAction: null,
+        // Log counter
+        logInitialized: false
+      };
+
+      // =====================================================================
+      // REFERENSI ELEMEN DOM
+      // =====================================================================
+      const el = {
+        loginView: document.getElementById('loginView'),
+        dashboardView: document.getElementById('dashboardView'),
+        loginForm: document.getElementById('loginForm'),
+        inputSerial: document.getElementById('inputSerial'),
+        inputPassword: document.getElementById('inputPassword'),
+        fillSampleSerial: document.getElementById('fillSampleSerial'),
+        togglePasswordBtn: document.getElementById('togglePasswordBtn'),
+        loginError: document.getElementById('loginError'),
+        loginErrorText: document.getElementById('loginErrorText'),
+
+        headerSerial: document.getElementById('headerSerial'),
+        guideSerial: document.getElementById('guideSerial'),
+        statusBadge: document.getElementById('statusBadge'),
+        statusDot: document.getElementById('statusDot'),
+        statusText: document.getElementById('statusText'),
+        moduleStateLabel: document.getElementById('moduleStateLabel'),
+        logoutBtn: document.getElementById('logoutBtn'),
+
+        simModeToggle: document.getElementById('simModeToggle'),
+        serialUnsupportedBanner: document.getElementById('serialUnsupportedBanner'),
+        connectBtn: document.getElementById('connectBtn'),
+        disconnectBtn: document.getElementById('disconnectBtn'),
+
+        variantButtons: document.querySelectorAll('.variant-btn'),
+        actionButtons: document.querySelectorAll('.action-btn'),
+        confirmButtons: document.querySelectorAll('.confirm-btn'),
+
+        paramTimer: document.getElementById('paramTimer'),
+        paramMode: document.getElementById('paramMode'),
+        paramTimeTrigger: document.getElementById('paramTimeTrigger'),
+        paramRangeTrigger: document.getElementById('paramRangeTrigger'),
+
+        logContainer: document.getElementById('logContainer'),
+        clearLogBtn: document.getElementById('clearLogBtn'),
+
+        confirmModal: document.getElementById('confirmModal'),
+        modalTitle: document.getElementById('modalTitle'),
+        modalMessage: document.getElementById('modalMessage'),
+        modalCancelBtn: document.getElementById('modalCancelBtn'),
+        modalConfirmBtn: document.getElementById('modalConfirmBtn'),
+
+        toastContainer: document.getElementById('toastContainer')
+      };
+
+      // =====================================================================
+      // HELPER: TOAST NOTIFICATION (Non-blocking UI Feedback)
+      // =====================================================================
+      function showToast(message, type = 'info') {
+        const colors = {
+          success: 'bg-emerald-900/90 border-emerald-500/40 text-emerald-100',
+          error: 'bg-rose-900/90 border-rose-500/40 text-rose-100',
+          warning: 'bg-amber-900/90 border-amber-500/40 text-amber-100',
+          info: 'bg-slate-800/95 border-slate-600/50 text-slate-100'
+        };
+        const toast = document.createElement('div');
+        toast.className = `pointer-events-auto rounded-xl border px-4 py-3 text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-300 translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+        toast.textContent = message;
+        el.toastContainer.appendChild(toast);
+
+        requestAnimationFrame(() => {
+          toast.classList.remove('translate-y-2', 'opacity-0');
+        });
+
+        setTimeout(() => {
+          toast.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => toast.remove(), 300);
+        }, 3200);
+      }
+
+      // =====================================================================
+      // HELPER: LOG KOMUNIKASI TX / RX / SYS
+      // =====================================================================
+      function addLog(direction, message) {
+        if (!state.logInitialized) {
+          el.logContainer.innerHTML = '';
+          state.logInitialized = true;
+        }
+
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString('id-ID', { hour12: false });
+
+        const badgeStyles = {
+          TX: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
+          RX: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+          SYS: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+          ERR: 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+        };
+
+        const row = document.createElement('div');
+        row.className = 'rounded-lg bg-slate-950/70 border border-slate-800/80 p-2.5 flex flex-col gap-1 break-all';
+        row.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${badgeStyles[direction] || badgeStyles.SYS}">${direction}</span>
+            <span class="text-[10px] text-slate-500">${timeStr}</span>
+          </div>
+          <div class="text-slate-200 leading-relaxed whitespace-pre-wrap"></div>
+        `;
+        row.lastElementChild.textContent = message;
+
+        el.logContainer.appendChild(row);
+        el.logContainer.scrollTop = el.logContainer.scrollHeight;
+      }
+
+      function clearLog() {
+        el.logContainer.innerHTML = '<div class="text-slate-500 italic text-center py-8">Log telah dibersihkan.</div>';
+        state.logInitialized = false;
+      }
+
+      // =====================================================================
+      // HELPER: UPDATE STATUS KONEKSI DI UI
+      // =====================================================================
+      function updateConnectionUI() {
+        if (state.isSimulationMode && state.isConnected) {
+          el.statusBadge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-500/15 border border-amber-500/30 text-amber-300';
+          el.statusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-soft-pulse';
+          el.statusText.textContent = 'Mode Simulasi';
+        } else if (state.isConnected) {
+          el.statusBadge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-500/15 border border-emerald-500/30 text-emerald-300';
+          el.statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-soft-pulse';
+          el.statusText.textContent = 'Terhubung';
+        } else {
+          el.statusBadge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-800 border border-slate-700 text-slate-300';
+          el.statusDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
+          el.statusText.textContent = 'Terputus';
+        }
+
+        el.connectBtn.disabled = state.isConnected;
+        el.connectBtn.classList.toggle('opacity-50', state.isConnected);
+        el.connectBtn.classList.toggle('cursor-not-allowed', state.isConnected);
+        el.disconnectBtn.disabled = !state.isConnected;
+      }
+
+      // =====================================================================
+      // LOGIKA LOGIN & LOGOUT
+      // =====================================================================
+      function showLoginError(msg) {
+        el.loginErrorText.textContent = msg;
+        el.loginError.classList.remove('hidden');
+      }
+
+      function hideLoginError() {
+        el.loginError.classList.add('hidden');
+      }
+
+      function enterDashboard(serial) {
+        state.serialNumber = serial.trim().toUpperCase();
+        localStorage.setItem(STORAGE_KEY_SERIAL, state.serialNumber);
+
+        el.headerSerial.textContent = state.serialNumber;
+        el.guideSerial.textContent = state.serialNumber;
+
+        el.loginView.classList.add('hidden');
+        el.dashboardView.classList.remove('hidden');
+
+        // Cek dukungan Web Serial API
+        if (!('serial' in navigator)) {
+          el.serialUnsupportedBanner.classList.remove('hidden');
+        } else {
+          el.serialUnsupportedBanner.classList.add('hidden');
+        }
+
+        updateConnectionUI();
+        addLog('SYS', `Sesi dimulai untuk modul Serial Number: ${state.serialNumber}`);
+        showToast(`Selamat datang! Kontrol siap untuk ${state.serialNumber}`, 'success');
+      }
+
+      async function handleLogout() {
+        if (state.isConnected) {
+          await disconnectSerial();
+        }
+        el.inputPassword.value = '';
+        hideLoginError();
+        el.dashboardView.classList.add('hidden');
+        el.loginView.classList.remove('hidden');
+      }
+
+      el.fillSampleSerial.addEventListener('click', () => {
+        el.inputSerial.value = 'DISPLAY1';
+        el.inputSerial.focus();
+      });
+
+      el.togglePasswordBtn.addEventListener('click', () => {
+        const isPwd = el.inputPassword.type === 'password';
+        el.inputPassword.type = isPwd ? 'text' : 'password';
+      });
+
+      el.loginForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        hideLoginError();
+
+        const serial = el.inputSerial.value.trim();
+        const password = el.inputPassword.value;
+
+        if (!serial) {
+          showLoginError('Serial Number modul tidak boleh kosong.');
+          el.inputSerial.focus();
+          return;
+        }
+        if (password !== VALID_PASSWORD) {
+          showLoginError('Password salah. Silakan masukkan password akses yang benar.');
+          el.inputPassword.focus();
+          return;
+        }
+
+        enterDashboard(serial);
+      });
+
+      el.logoutBtn.addEventListener('click', handleLogout);
+
+      // =====================================================================
+      // WEB SERIAL API & MODE SIMULASI
+      // =====================================================================
+      async function connectSerial() {
+        if (state.isSimulationMode) {
+          state.isConnected = true;
+          updateConnectionUI();
+          addLog('SYS', `Mode Simulasi aktif. Terhubung ke modul virtual ${state.serialNumber}.`);
+          setTimeout(() => {
+            handleIncomingLine('BT_MODE_ACTIVE');
+          }, 300);
+          showToast('Terhubung dalam Mode Simulasi (Demo).', 'warning');
+          return;
+        }
+
+        if (!('serial' in navigator)) {
+          showToast('Browser tidak mendukung Web Serial API. Aktifkan Mode Simulasi.', 'error');
+          el.serialUnsupportedBanner.classList.remove('hidden');
+          return;
+        }
+
+        try {
+          const port = await navigator.serial.requestPort();
+          await port.open({ baudRate: BAUD_RATE });
+
+          state.port = port;
+          state.isConnected = true;
+          state.keepReading = true;
+          state.writer = port.writable.getWriter();
+
+          updateConnectionUI();
+          addLog('SYS', `Port serial terbuka pada ${BAUD_RATE} baud.`);
+          showToast('Bluetooth Serial berhasil terhubung!', 'success');
+
+          // Mulai membaca stream masuk
+          state.readLoopPromise = startReadLoop();
+        } catch (err) {
+          const msg = err && err.message ? err.message : String(err);
+          addLog('ERR', `Gagal menghubungkan serial: ${msg}`);
+          showToast('Koneksi dibatalkan atau gagal.', 'error');
+          state.isConnected = false;
+          updateConnectionUI();
+        }
+      }
+
+      async function startReadLoop() {
+        const textDecoder = new TextDecoderStream();
+        const readableStreamClosed = state.port.readable.pipeTo(textDecoder.writable);
+        state.reader = textDecoder.readable.getReader();
+
+        let buffer = '';
+        try {
+          while (state.keepReading) {
+            const { value, done } = await state.reader.read();
+            if (done) break;
+            if (value) {
+              buffer += value;
+              const lines = buffer.split('\n');
+              buffer = lines.pop(); // Simpan sisa karakter sebelum newline berikutnya
+              for (const rawLine of lines) {
+                const line = rawLine.trim();
+                if (line) handleIncomingLine(line);
+              }
+            }
+          }
+        } catch (err) {
+          if (state.keepReading) {
+            addLog('ERR', `Terjadi gangguan saat membaca stream: ${err.message}`);
+          }
+        } finally {
+          try {
+            state.reader.releaseLock();
+          } catch (_) {}
+          try {
+            await readableStreamClosed.catch(() => {});
+          } catch (_) {}
+        }
+      }
+
+      async function disconnectSerial() {
+        if (state.isSimulationMode) {
+          state.isConnected = false;
+          updateConnectionUI();
+          addLog('SYS', 'Koneksi Mode Simulasi diputuskan.');
+          showToast('Simulasi diputuskan.', 'info');
+          return;
+        }
+
+        state.keepReading = false;
+        try {
+          if (state.reader) {
+            await state.reader.cancel();
+            state.reader = null;
+          }
+        } catch (_) {}
+
+        try {
+          if (state.readLoopPromise) {
+            await state.readLoopPromise;
+            state.readLoopPromise = null;
+          }
+        } catch (_) {}
+
+        try {
+          if (state.writer) {
+            state.writer.releaseLock();
+            state.writer = null;
+          }
+        } catch (_) {}
+
+        try {
+          if (state.port) {
+            await state.port.close();
+            state.port = null;
+          }
+        } catch (err) {
+          addLog('ERR', `Error saat menutup port: ${err.message}`);
+        }
+
+        state.isConnected = false;
+        updateConnectionUI();
+        addLog('SYS', 'Koneksi Bluetooth Serial diputuskan.');
+        showToast('Koneksi terputus.', 'info');
+      }
+
+      function handleIncomingLine(line) {
+        addLog('RX', line);
+
+        if (line === 'BT_MODE_ACTIVE') {
+          el.moduleStateLabel.textContent = 'BT_MODE_ACTIVE';
+          return;
+        }
+        if (line === 'ERROR_JSON') {
+          showToast('Modul melaporkan ERROR_JSON!', 'error');
+          return;
+        }
+
+        try {
+          const parsed = JSON.parse(line);
+          if (parsed && parsed.type === 'device_response' && parsed.action) {
+            el.moduleStateLabel.textContent = parsed.action;
+          }
+        } catch (_) {
+          // Bukan JSON, cukup tampilkan di log RX
+        }
+      }
+
+      // Simulasi balasan firmware ESP32 v6.1
+      function simulateFirmwareResponse(payloadObj) {
+        const actionMap = {
+          Power_On: ['Device_On'],
+          On_Start: ['Device_On', 'Starting'],
+          Start: ['Starting'],
+          Pause: ['Pausing'],
+          Resume: ['Resuming'],
+          Finish: ['Finishing'],
+          Power_Off: ['Device_Offline'],
+          Restart: ['Restarting'],
+          Reset: ['Reseting']
+        };
+
+        const responses = actionMap[payloadObj.action] || [payloadObj.action];
+        responses.forEach((respAction, idx) => {
+          setTimeout(() => {
+            const resp = {
+              type: 'device_response',
+              deviceId: `SIM-${state.serialNumber}`,
+              outletId: 'OUTLET-DEMO',
+              action: respAction,
+              varian: payloadObj.varian,
+              timer: payloadObj.timer,
+              mode: payloadObj.mode
+            };
+            handleIncomingLine(JSON.stringify(resp));
+          }, 250 + idx * 320);
+        });
+      }
+
+      // Kirim JSON + newline ('\n')
+      async function sendCommand(action) {
+        if (!state.isConnected) {
+          showToast('Hubungkan Bluetooth atau aktifkan Mode Simulasi terlebih dahulu.', 'warning');
+          return;
+        }
+
+        const payload = {
+          action: action,
+          varian: state.selectedVariant,
+          timer: String(el.paramTimer.value || '30'),
+          mode: String(el.paramMode.value || '1'),
+          time_trigger: String(el.paramTimeTrigger.value || '100'),
+          range_trigger: String(el.paramRangeTrigger.value || '100')
+        };
+
+        const jsonLine = JSON.stringify(payload);
+        addLog('TX', jsonLine);
+
+        if (state.isSimulationMode) {
+          simulateFirmwareResponse(payload);
+          showToast(`Perintah "${action}" dikirim (Simulasi).`, 'success');
+          return;
+        }
+
+        try {
+          const encoder = new TextEncoder();
+          await state.writer.write(encoder.encode(jsonLine + '\n'));
+          showToast(`Perintah "${action}" terkirim.`, 'success');
+        } catch (err) {
+          addLog('ERR', `Gagal mengirim perintah: ${err.message}`);
+          showToast('Gagal mengirim perintah ke modul.', 'error');
+        }
+      }
+
+      // =====================================================================
+      // EVENT LISTENERS KONEKSI & KONTROL
+      // =====================================================================
+      el.simModeToggle.addEventListener('change', async (e) => {
+        const enableSim = e.target.checked;
+        if (state.isConnected) {
+          await disconnectSerial();
+        }
+        state.isSimulationMode = enableSim;
+        if (enableSim) {
+          addLog('SYS', 'Mode Simulasi (Demo) diaktifkan. Klik "Hubungkan Bluetooth" untuk mulai uji coba.');
+        } else {
+          addLog('SYS', 'Mode Simulasi dinonaktifkan. Beralih ke Web Serial API.');
+        }
+        updateConnectionUI();
+      });
+
+      el.connectBtn.addEventListener('click', connectSerial);
+      el.disconnectBtn.addEventListener('click', disconnectSerial);
+      el.clearLogBtn.addEventListener('click', clearLog);
+
+      // Pilihan Varian Mesin (Analog / Digital)
+      el.variantButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.selectedVariant = btn.dataset.variant;
+          el.variantButtons.forEach((b) => {
+            const active = b.dataset.variant === state.selectedVariant;
+            b.className = active
+              ? 'variant-btn px-4 py-1.5 rounded-lg text-xs font-semibold transition bg-blue-600 text-white shadow'
+              : 'variant-btn px-4 py-1.5 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-white';
+          });
+          addLog('SYS', `Varian mesin dipilih: ${state.selectedVariant}`);
+        });
+      });
+
+      // Tombol Aksi Langsung
+      el.actionButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const action = btn.dataset.action;
+          sendCommand(action);
+        });
+      });
+
+      // Tombol dengan Modal Konfirmasi (Restart / Reset)
+      el.confirmButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const action = btn.dataset.confirmAction;
+          state.pendingConfirmAction = action;
+          if (action === 'Reset') {
+            el.modalTitle.textContent = 'Konfirmasi Factory Reset';
+            el.modalMessage.textContent = 'Perintah ini akan menghapus konfigurasi WiFi tersimpan di Preferences ESP32 dan me-restart modul. Lanjutkan?';
+          } else {
+            el.modalTitle.textContent = 'Konfirmasi Restart Modul';
+            el.modalMessage.textContent = 'Modul ESP32 akan dimuat ulang (restart) dan koneksi Bluetooth sementara akan terputus. Lanjutkan?';
+          }
+          el.confirmModal.classList.remove('hidden');
+        });
+      });
+
+      el.modalCancelBtn.addEventListener('click', () => {
+        state.pendingConfirmAction = null;
+        el.confirmModal.classList.add('hidden');
+      });
+
+      el.modalConfirmBtn.addEventListener('click', () => {
+        const action = state.pendingConfirmAction;
+        state.pendingConfirmAction = null;
+        el.confirmModal.classList.add('hidden');
+        if (action) sendCommand(action);
+      });
+
+      // Tutup modal saat klik backdrop
+      el.confirmModal.addEventListener('click', (e) => {
+        if (e.target === el.confirmModal) {
+          state.pendingConfirmAction = null;
+          el.confirmModal.classList.add('hidden');
+        }
+      });
+
+      // Pulihkan Serial Number terakhir di input login jika ada
+      const savedSerial = localStorage.getItem(STORAGE_KEY_SERIAL);
+      if (savedSerial) {
+        el.inputSerial.value = savedSerial;
+      }
+    })();
+  </script>
+</body>
+</html>
